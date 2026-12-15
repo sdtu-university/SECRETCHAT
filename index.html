@@ -1,0 +1,191 @@
+<!DOCTYPE html>
+<html lang="uz">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="theme-color" content="#000000" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="Calculator" />
+  <link rel="manifest" href="./manifest.json" />
+  <title>Calculator</title>
+  <link rel="stylesheet" href="./styles.css" />
+</head>
+<body>
+  <!-- 1. TASHQI KALKULYATOR -->
+  <main id="calc-view" class="view active">
+    <div class="calc-container">
+      <div class="calc-display">
+        <div id="calc-history" class="calc-history"></div>
+        <div id="calc-output" class="calc-output">0</div>
+      </div>
+      <div class="calc-grid">
+        <button class="btn fn" data-action="clear">AC</button>
+        <button class="btn fn" data-action="sign">±</button>
+        <button class="btn fn" data-action="percent">%</button>
+        <button class="btn op" data-op="/">÷</button>
+
+        <button class="btn num" data-num="7">7</button>
+        <button class="btn num" data-num="8">8</button>
+        <button class="btn num" data-num="9">9</button>
+        <button class="btn op" data-op="*">×</button>
+
+        <button class="btn num" data-num="4">4</button>
+        <button class="btn num" data-num="5">5</button>
+        <button class="btn num" data-num="6">6</button>
+        <button class="btn op" data-op="-">−</button>
+
+        <button class="btn num" data-num="1">1</button>
+        <button class="btn num" data-num="2">2</button>
+        <button class="btn num" data-num="3">3</button>
+        <button class="btn op" data-op="+">+</button>
+
+        <button class="btn num zero" data-num="0">0</button>
+        <button class="btn num" data-num=".">.</button>
+        <button class="btn op eq" data-action="equals">=</button>
+      </div>
+    </div>
+  </main>
+
+  <!-- 2. MAXFIY KIRISH / TAKLIF / TASDIQLASH -->
+  <section id="auth-view" class="view">
+    <div class="auth-card">
+      <div class="auth-header">
+        <span class="lock-badge">🔐</span>
+        <h2 id="auth-title">Maxfiy Chat</h2>
+        <p id="auth-subtitle" class="muted">Kirish uchun taklif kodi talab qilinadi</p>
+      </div>
+
+      <div id="firebase-warning" class="warning-box hidden">
+        <strong>Firebase ulanmagan!</strong><br />
+        <code>firebase-config.js</code> fayliga o'z Firebase ma'lumotlaringizni kiriting (qo'llanma: <code>README.md</code>).
+      </div>
+
+      <form id="auth-form" class="auth-form">
+        <label class="field">
+          <span>Ismingiz (yoki taxallus)</span>
+          <input type="text" id="auth-name" placeholder="Masalan: Ali" required maxlength="24" />
+        </label>
+
+        <label class="field" id="invite-field">
+          <span>Taklif kodi (Invite Code)</span>
+          <input type="text" id="auth-invite" placeholder="Taklif kodini kiriting" autocomplete="off" />
+        </label>
+
+        <button type="submit" id="auth-submit" class="primary-btn">Kirish</button>
+      </form>
+
+      <div id="pending-box" class="pending-box hidden">
+        <div class="spinner"></div>
+        <h3>Tasdiqlash kutilmoqda</h3>
+        <p class="muted">Admin sizning so'rovingizni tasdiqlagandan so'ng chat ochiladi.</p>
+      </div>
+
+      <button id="auth-back-calc" class="ghost-btn">Kalkulyatorga qaytish</button>
+    </div>
+  </section>
+
+  <!-- 3. ASOSIY MAXFIY CHAT -->
+  <section id="chat-view" class="view">
+    <header class="app-header">
+      <button id="back-to-contacts" class="icon-btn hidden" aria-label="Orqaga">‹</button>
+      <div class="header-info">
+        <h1 id="header-title">Maxfiy Chat</h1>
+        <span id="header-status" class="status-text">Shifrlangan</span>
+      </div>
+      <div class="header-actions">
+        <button id="open-profile-btn" class="icon-btn" aria-label="Profil">⚙️</button>
+        <button id="lock-app-btn" class="icon-btn lock-btn" aria-label="Yopish">🔒</button>
+      </div>
+    </header>
+
+    <!-- Kontaktlar ro'yxati -->
+    <div id="contacts-panel" class="panel active">
+      <div class="section-label">Suhbatlar</div>
+      <div id="contacts-list" class="contacts-list"></div>
+    </div>
+
+    <!-- Faol chat xonasi -->
+    <div id="room-panel" class="panel">
+      <div id="messages-list" class="messages-list"></div>
+
+      <div id="recording-bar" class="recording-bar hidden">
+        <span class="rec-dot"></span>
+        <span id="rec-timer">00:00</span>
+        <span class="muted">Ovoz yozilmoqda...</span>
+        <button id="cancel-rec-btn" class="small-btn danger">Bekor</button>
+        <button id="send-rec-btn" class="small-btn success">Yuborish</button>
+      </div>
+
+      <form id="message-form" class="composer">
+        <label class="icon-btn attach-btn" aria-label="Rasm yoki video">
+          📎
+          <input type="file" id="media-input" accept="image/*,video/*" hidden />
+        </label>
+        <input
+          type="text"
+          id="message-input"
+          placeholder="Xabar yozing..."
+          autocomplete="off"
+        />
+        <button type="button" id="voice-btn" class="icon-btn" aria-label="Ovozli xabar">🎤</button>
+        <button type="submit" id="send-btn" class="send-btn hidden" aria-label="Yuborish">➤</button>
+      </form>
+    </div>
+  </section>
+
+  <!-- 4. PROFIL VA ADMIN PANELI MODALI -->
+  <div id="profile-modal" class="modal hidden">
+    <div class="modal-card">
+      <div class="modal-header">
+        <h2>Shaxsiy Profil</h2>
+        <button id="close-profile-btn" class="icon-btn">✕</button>
+      </div>
+
+      <div class="modal-body">
+        <div class="profile-row">
+          <div id="profile-avatar" class="avatar large">😎</div>
+          <div>
+            <div id="profile-name-display" class="profile-name">Foydalanuvchi</div>
+            <div id="profile-role-badge" class="badge">A'zo</div>
+          </div>
+        </div>
+
+        <label class="field">
+          <span>Ismni o'zgartirish</span>
+          <div class="inline-row">
+            <input type="text" id="edit-name-input" maxlength="24" />
+            <button id="save-name-btn" class="small-btn">Saqlash</button>
+          </div>
+        </label>
+
+        <label class="field">
+          <span>Kalkulyator PIN kodi (kamida 4 raqam)</span>
+          <div class="inline-row">
+            <input type="password" id="edit-pin-input" inputmode="numeric" placeholder="Yangi PIN (masalan: 2580)" maxlength="10" />
+            <button id="save-pin-btn" class="small-btn">Saqlash</button>
+          </div>
+        </label>
+
+        <div id="admin-section" class="admin-section hidden">
+          <hr class="divider" />
+          <h3>Admin Boshqaruvi</h3>
+          <div class="invite-box">
+            <span>Taklif kodi:</span>
+            <strong id="admin-invite-code">---</strong>
+            <button id="copy-invite-btn" class="small-btn">Nusxa</button>
+            <button id="regen-invite-btn" class="small-btn">Yangilash</button>
+          </div>
+
+          <div class="pending-list-wrap">
+            <h4>Tasdiqlashni kutayotganlar</h4>
+            <div id="pending-users-list" class="pending-users-list"></div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script type="module" src="./app.js"></script>
+</body>
+</html>
