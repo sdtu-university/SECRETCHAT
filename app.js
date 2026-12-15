@@ -307,19 +307,36 @@ $('auth-back-calc').addEventListener('click', () => showView('calc-view'));
 $('lock-app-btn').addEventListener('click', () => showView('calc-view'));
 
 // ================= BILDIRISHNOMA (NOTIFICATION & SOUND) =================
+let sharedAudioCtx = null;
+
+function unlockAudio() {
+  try {
+    if (!sharedAudioCtx) {
+      sharedAudioCtx = new (window.AudioContext || window.webkitAudioContext)();
+    }
+    if (sharedAudioCtx.state === 'suspended') {
+      sharedAudioCtx.resume();
+    }
+  } catch {}
+}
+
+document.addEventListener('touchstart', unlockAudio, { passive: true });
+document.addEventListener('click', unlockAudio, { passive: true });
+
 function playNotifySound() {
   try {
-    const ctx = new (window.AudioContext || window.webkitAudioContext)();
-    const osc = ctx.createOscillator();
-    const gain = ctx.createGain();
+    unlockAudio();
+    if (!sharedAudioCtx) return;
+    const osc = sharedAudioCtx.createOscillator();
+    const gain = sharedAudioCtx.createGain();
     osc.type = 'sine';
-    osc.frequency.setValueAtTime(880, ctx.currentTime);
-    gain.gain.setValueAtTime(0.08, ctx.currentTime);
-    gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.18);
+    osc.frequency.setValueAtTime(880, sharedAudioCtx.currentTime);
+    gain.gain.setValueAtTime(0.12, sharedAudioCtx.currentTime);
+    gain.gain.exponentialRampToValueAtTime(0.001, sharedAudioCtx.currentTime + 0.2);
     osc.connect(gain);
-    gain.connect(ctx.destination);
+    gain.connect(sharedAudioCtx.destination);
     osc.start();
-    osc.stop(ctx.currentTime + 0.18);
+    osc.stop(sharedAudioCtx.currentTime + 0.2);
   } catch {}
 }
 
@@ -758,3 +775,4 @@ function escapeHtml(str) {
     .replace(/>/g, '&gt;')
     .replace(/"/g, '&quot;');
 }
+
