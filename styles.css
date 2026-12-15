@@ -1,14 +1,15 @@
 :root {
-  --bg: #000000;
-  --surface: #141416;
-  --surface-2: #1f1f23;
-  --border: #2c2c32;
-  --text: #ffffff;
-  --muted: #8e8e93;
-  --accent: #0a84ff;
+  --bg: #0b0e14;
+  --surface: rgba(20, 25, 35, 0.88);
+  --surface-2: rgba(32, 39, 54, 0.9);
+  --border: rgba(255, 255, 255, 0.08);
+  --text: #f8fafc;
+  --muted: #94a3b8;
+  --accent: #6366f1;
+  --accent-grad: linear-gradient(135deg, #6366f1, #3b82f6);
   --orange: #ff9f0a;
-  --green: #30d158;
-  --red: #ff453a;
+  --green: #10b981;
+  --red: #ef4444;
   --safe-top: env(safe-area-inset-top, 0px);
   --safe-bottom: env(safe-area-inset-bottom, 0px);
 }
@@ -412,13 +413,15 @@ html, body {
 
 .msg.mine {
   align-self: flex-end;
-  background: var(--accent);
+  background: var(--accent-grad);
+  box-shadow: 0 4px 14px rgba(99, 102, 241, 0.25);
   border-bottom-right-radius: 4px;
 }
 
 .msg.theirs {
   align-self: flex-start;
   background: var(--surface-2);
+  border: 1px solid var(--border);
   border-bottom-left-radius: 4px;
 }
 
@@ -468,14 +471,17 @@ html, body {
 }
 
 .send-btn {
-  background: var(--accent);
+  background: var(--accent-grad);
   color: #fff;
   border: none;
   width: 38px;
   height: 38px;
   border-radius: 50%;
-  font-size: 16px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
   cursor: pointer;
+  box-shadow: 0 2px 10px rgba(99, 102, 241, 0.35);
 }
 
 .recording-bar {
