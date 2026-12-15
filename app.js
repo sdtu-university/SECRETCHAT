@@ -492,33 +492,68 @@ $('message-form').addEventListener('submit', async (e) => {
   });
 });
 
-// ================= RASM VA VIDEO =================
+// ================= RASM, VIDEO VA OVOZ (STORAGE'SIZ BEPUL REJIM) =================
+function blobToDataUrl(blob) {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(reader.result);
+    reader.onerror = reject;
+    reader.readAsDataURL(blob);
+  });
+}
+
+function compressImageToDataUrl(file, maxSize = 900, quality = 0.72) {
+  return new Promise((resolve, reject) => {
+    const img = new Image();
+    const url = URL.createObjectURL(file);
+    img.onload = () => {
+      let { width, height } = img;
+      if (width > maxSize || height > maxSize) {
+        if (width > height) {
+          height = Math.round((height * maxSize) / width);
+          width = maxSize;
+        } else {
+          width = Math.round((width * maxSize) / height);
+          height = maxSize;
+        }
+      }
+      const canvas = document.createElement('canvas');
+      canvas.width = width;
+      canvas.height = height;
+      canvas.getContext('2d').drawImage(img, 0, 0, width, height);
+      URL.revokeObjectURL(url);
+      resolve(canvas.toDataURL('image/jpeg', quality));
+    };
+    img.onerror = reject;
+    img.src = url;
+  });
+}
+
 $('media-input').addEventListener('change', async (e) => {
   const file = e.target.files[0];
   if (!file || !activeRoomId) return;
   e.target.value = '';
 
-  if (file.size > 15 * 1024 * 1024) {
-    alert('Fayl hajmi 15 MB dan oshmasligi kerak.');
-    return;
-  }
-
   try {
-    const type = file.type.startsWith('video') ? 'video' : 'image';
-    const path = `chat_media/${activeRoomId}/${Date.now()}_${file.name}`;
-    const sRef = storageRef(storage, path);
-    await uploadBytes(sRef, file);
-    const mediaUrl = await getDownloadURL(sRef);
+    const isVideo = file.type.startsWith('video');
+    if (isVideo && file.size > 3 * 1024 * 1024) {
+      alert('Bepul rejimda video hajmi 3 MB dan oshmasligi kerak.');
+      return;
+    }
+
+    const mediaUrl = isVideo
+      ? await blobToDataUrl(file)
+      : await compressImageToDataUrl(file);
 
     await push(ref(db, `rooms/${activeRoomId}/messages`), {
       senderId: myUid,
       senderName: myUser.name,
-      type,
+      type: isVideo ? 'video' : 'image',
       mediaUrl,
       createdAt: Date.now()
     });
   } catch (err) {
-    alert('Media yuklashda xatolik: Firebase Storage yoqilganini tekshiring.');
+    alert('Media yuborishda xatolik yuz berdi.');
     console.error(err);
   }
 });
@@ -577,11 +612,7 @@ $('send-rec-btn').addEventListener('click', () => {
     mediaRecorder.stream.getTracks().forEach((t) => t.stop());
     const blob = new Blob(audioChunks, { type: 'audio/webm' });
     try {
-      const path = `chat_voice/${activeRoomId}/${Date.now()}.webm`;
-      const sRef = storageRef(storage, path);
-      await uploadBytes(sRef, blob);
-      const mediaUrl = await getDownloadURL(sRef);
-
+      const mediaUrl = await blobToDataUrl(blob);
       await push(ref(db, `rooms/${activeRoomId}/messages`), {
         senderId: myUid,
         senderName: myUser.name,
@@ -590,7 +621,7 @@ $('send-rec-btn').addEventListener('click', () => {
         createdAt: Date.now()
       });
     } catch {
-      alert('Ovozli xabar yuklanmadi (Firebase Storage tekshiring).');
+      alert('Ovozli xabar yuborishda xatolik yuz berdi.');
     }
   };
   mediaRecorder.stop();
