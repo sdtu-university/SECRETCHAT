@@ -1,13 +1,12 @@
-// Firebase loyihangiz sozlamalarini shu yerga qo'ying.
-// Qanday olish bo'yicha README.md faylida batafsil yozilgan.
 export const firebaseConfig = {
-  apiKey: "YOUR_API_KEY",
-  authDomain: "YOUR_PROJECT_ID.firebaseapp.com",
-  databaseURL: "https://YOUR_PROJECT_ID-default-rtdb.firebaseio.com",
-  projectId: "YOUR_PROJECT_ID",
-  storageBucket: "YOUR_PROJECT_ID.appspot.com",
-  messagingSenderId: "YOUR_SENDER_ID",
-  appId: "YOUR_APP_ID"
+  apiKey: "AIzaSyD0uXKLI2WPqLK3eK1Zf1z8msbpGYueXRs",
+  authDomain: "cal-chat-7e525.firebaseapp.com",
+  databaseURL: "https://cal-chat-7e525-default-rtdb.firebaseio.com",
+  projectId: "cal-chat-7e525",
+  storageBucket: "cal-chat-7e525.firebasestorage.app",
+  messagingSenderId: "294728715980",
+  appId: "1:294728715980:web:8867a0e636e84ffac3bc69",
+  measurementId: "G-J03L4M4P8N"
 };
 
 export function isFirebaseConfigured() {
