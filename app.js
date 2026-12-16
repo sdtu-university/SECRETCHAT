@@ -668,7 +668,8 @@ $('send-rec-btn').addEventListener('click', () => {
   if (!mediaRecorder || mediaRecorder.state === 'inactive') return;
   mediaRecorder.onstop = async () => {
     mediaRecorder.stream.getTracks().forEach((t) => t.stop());
-    const blob = new Blob(audioChunks, { type: 'audio/webm' });
+    const mimeType = mediaRecorder.mimeType || 'audio/webm';
+    const blob = new Blob(audioChunks, { type: mimeType });
     try {
       const mediaUrl = await blobToDataUrl(blob);
       await push(ref(db, `rooms/${activeRoomId}/messages`), {
@@ -678,8 +679,8 @@ $('send-rec-btn').addEventListener('click', () => {
         mediaUrl,
         createdAt: Date.now()
       });
-    } catch {
-      alert('Ovozli xabar yuborishda xatolik yuz berdi.');
+    } catch (err) {
+      alert('Ovozli xabar yuborishda xatolik: ' + (err?.message || err));
     }
   };
   mediaRecorder.stop();
