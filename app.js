@@ -203,6 +203,7 @@ let unsubMessages = null;
 let unsubTyping = null;
 let typingTimeout = null;
 let usersMap = {};
+let replyState = null;
 
 if (isFirebaseConfigured()) {
   const app = initializeApp(firebaseConfig);
@@ -228,6 +229,13 @@ async function openSecretArea() {
     myUser = snap.val();
     if (myUser.status === 'approved') {
       enterChatApp();
+    } else if (myUser.status === 'blocked') {
+      $('auth-form').classList.add('hidden');
+      $('pending-box').classList.remove('hidden');
+      $('pending-box').innerHTML = `
+        <h3>Kirish cheklangan</h3>
+        <p class="muted">Siz admin tomonidan bloklangansiz.</p>
+      `;
     } else {
       $('auth-form').classList.add('hidden');
       $('pending-box').classList.remove('hidden');
@@ -377,32 +385,24 @@ function listenUsers() {
   });
 }
 
+const verifiedBadgeSvg = `<span class="verified-badge" title="Admin"><svg width="15" height="15" viewBox="0 0 24 24" fill="#3b82f6"><path d="M22.5 12.5c0-1.58-.875-2.95-2.148-3.6.154-.435.238-.905.238-1.4 0-2.21-1.71-3.998-3.818-3.998-.47 0-.92.084-1.336.25C14.818 2.415 13.51 1.5 12 1.5s-2.816.917-3.437 2.25c-.415-.165-.866-.25-1.336-.25-2.11 0-3.818 1.79-3.818 4 0 .494.083.964.237 1.4-1.272.65-2.147 2.018-2.147 3.6 0 1.495.782 2.798 1.942 3.486-.02.17-.032.34-.032.514 0 2.21 1.708 4 3.818 4 .47 0 .92-.086 1.335-.25.62 1.334 1.926 2.25 3.437 2.25 1.512 0 2.818-.916 3.437-2.25.415.163.865.248 1.336.248 2.11 0 3.818-1.79 3.818-4 0-.174-.012-.344-.033-.513 1.158-.687 1.943-1.99 1.943-3.484zm-6.616-3.334l-4.334 6.5c-.145.217-.382.334-.625.334-.143 0-.288-.04-.416-.126l-.115-.094-2.415-2.415c-.293-.293-.293-.768 0-1.06s.768-.294 1.06 0l1.77 1.767 3.825-5.74c.23-.345.696-.436 1.04-.207.346.23.44.696.21 1.04z"/></svg></span>`;
+
 function renderContacts() {
   const list = $('contacts-list');
   list.innerHTML = '';
 
-  // Umumiy maxfiy guruh
-  const groupEl = document.createElement('div');
-  groupEl.className = 'contact-item';
-  groupEl.innerHTML = `
-    <div class="avatar">🛡️<span class="online-dot online"></span></div>
-    <div class="contact-meta">
-      <div class="contact-name">Umumiy Maxfiy Chat</div>
-      <div class="contact-sub">Barcha tasdiqlangan a'zolar</div>
-    </div>
-  `;
-  groupEl.onclick = () => openRoom('global_room', 'Umumiy Maxfiy Chat', null);
-  list.appendChild(groupEl);
+  const userSvg = `<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#10b981" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>`;
 
   // Shaxsiy chatlar
   Object.entries(usersMap).forEach(([uid, u]) => {
     if (uid === myUid || u.status !== 'approved') return;
     const item = document.createElement('div');
     item.className = 'contact-item';
+    const badge = u.role === 'admin' ? verifiedBadgeSvg : '';
     item.innerHTML = `
-      <div class="avatar">${u.avatar || '👤'}<span class="online-dot ${u.online ? 'online' : ''}"></span></div>
+      <div class="avatar">${userSvg}<span class="online-dot ${u.online ? 'online' : ''}"></span></div>
       <div class="contact-meta">
-        <div class="contact-name">${escapeHtml(u.name)}</div>
+        <div class="contact-name">${escapeHtml(u.name)}${badge}</div>
         <div class="contact-sub">${u.online ? 'Onlayn' : 'Oflayn'}</div>
       </div>
     `;
@@ -442,7 +442,7 @@ function openRoom(roomId, title, partnerId) {
     const list = $('messages-list');
     list.innerHTML = '';
 
-    for (const [, m] of entries) {
+    for (const [msgId, m] of entries) {
       const div = document.createElement('div');
       const isMine = m.senderId === myUid;
       div.className = `msg ${isMine ? 'mine' : 'theirs'}`;
@@ -459,13 +459,17 @@ function openRoom(roomId, title, partnerId) {
         bodyHtml += `<div>${escapeHtml(plain)}</div>`;
       } else if (m.type === 'image') {
         previewText = '📷 Rasm';
-        bodyHtml += `<img src="${m.mediaUrl}" alt="Rasm" loading="lazy" />`;
+        bodyHtml += `<img src="${safeMediaUrl(m.mediaUrl)}" alt="Rasm" loading="lazy" />`;
       } else if (m.type === 'video') {
         previewText = '🎥 Video';
-        bodyHtml += `<video src="${m.mediaUrl}" controls playsinline></video>`;
+        bodyHtml += `<video src="${safeMediaUrl(m.mediaUrl)}" controls playsinline></video>`;
       } else if (m.type === 'voice') {
         previewText = '🎤 Ovozli xabar';
-        bodyHtml += `<audio src="${m.mediaUrl}" controls></audio>`;
+        bodyHtml += `<audio src="${safeMediaUrl(m.mediaUrl)}" controls></audio>`;
+      }
+
+      if (!isMine && !m.readBy?.[myUid]) {
+        update(ref(db, `rooms/${roomId}/messages/${msgId}/readBy`), { [myUid]: true });
       }
 
       if (!isMine && (m.createdAt || 0) > lastSeenMsgTime) {
@@ -473,12 +477,55 @@ function openRoom(roomId, title, partnerId) {
         showIncomingNotification();
       }
 
+      if (m.replyTo) {
+        bodyHtml += `<div class="reply-quote"><strong>${escapeHtml(m.replyTo.senderName)}:</strong> ${escapeHtml(m.replyTo.text)}</div>`;
+      }
+
+      const reactions = m.reactions ? Object.values(m.reactions) : [];
+      if (reactions.length > 0) {
+        const counts = {};
+        reactions.forEach((r) => (counts[r] = (counts[r] || 0) + 1));
+        bodyHtml += `<div class="reactions-row">${Object.entries(counts)
+          .map(([em, c]) => `<span class="reaction-pill">${em} ${c > 1 ? c : ''}</span>`)
+          .join('')}</div>`;
+      }
+
       const timeStr = m.createdAt
         ? new Date(m.createdAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
         : '';
-      bodyHtml += `<div class="msg-time">${timeStr}</div>`;
+      const isRead = isMine && m.readBy && Object.keys(m.readBy).some((id) => id !== myUid);
+      const tickHtml = isMine ? `<span class="read-tick">${isRead ? '✓✓' : '✓'}</span>` : '';
+      const delBtnHtml = myUser.role === 'admin' ? `<button class="msg-del-btn" title="O'chirish">🗑️</button>` : '';
+      bodyHtml += `
+        <div class="msg-actions">
+          <button class="react-btn" data-reply="1" title="Javob">↩️</button>
+          <button class="react-btn" data-emoji="❤️">❤️</button>
+          <button class="react-btn" data-emoji="👍">👍</button>
+        </div>
+        <div class="msg-time"><span>${timeStr}</span>${tickHtml}${delBtnHtml}</div>
+      `;
 
       div.innerHTML = bodyHtml;
+      div.querySelector('[data-reply]')?.addEventListener('click', () => {
+        replyState = { senderName: m.senderName || 'A’zo', text: previewText.slice(0, 60) };
+        $('reply-to-name').textContent = replyState.senderName;
+        $('reply-to-preview').textContent = replyState.text;
+        $('reply-bar').classList.remove('hidden');
+        $('message-input').focus();
+      });
+      div.querySelectorAll('[data-emoji]').forEach((rb) => {
+        rb.addEventListener('click', () => {
+          const em = rb.dataset.emoji;
+          const current = m.reactions?.[myUid];
+          set(ref(db, `rooms/${roomId}/messages/${msgId}/reactions/${myUid}`), current === em ? null : em);
+        });
+      });
+      if (myUser.role === 'admin') {
+        const delBtn = div.querySelector('.msg-del-btn');
+        if (delBtn) {
+          delBtn.onclick = () => set(ref(db, `rooms/${roomId}/messages/${msgId}`), null);
+        }
+      }
       list.appendChild(div);
     }
     list.scrollTop = list.scrollHeight;
@@ -530,6 +577,11 @@ msgInput.addEventListener('input', () => {
   }, 2000);
 });
 
+$('cancel-reply-btn').addEventListener('click', () => {
+  replyState = null;
+  $('reply-bar').classList.add('hidden');
+});
+
 $('message-form').addEventListener('submit', async (e) => {
   e.preventDefault();
   const text = msgInput.value.trim();
@@ -541,13 +593,19 @@ $('message-form').addEventListener('submit', async (e) => {
   set(ref(db, `rooms/${activeRoomId}/typing/${myUid}`), null);
 
   const encryptedText = await encryptText(text);
-  await push(ref(db, `rooms/${activeRoomId}/messages`), {
+  const payload = {
     senderId: myUid,
     senderName: myUser.name,
     type: 'text',
     encryptedText,
     createdAt: Date.now()
-  });
+  };
+  if (replyState) {
+    payload.replyTo = replyState;
+    replyState = null;
+    $('reply-bar').classList.add('hidden');
+  }
+  await push(ref(db, `rooms/${activeRoomId}/messages`), payload);
 });
 
 // ================= RASM, VIDEO VA OVOZ (STORAGE'SIZ BEPUL REJIM) =================
@@ -691,7 +749,8 @@ $('send-rec-btn').addEventListener('click', () => {
 $('open-profile-btn').addEventListener('click', async () => {
   $('profile-modal').classList.remove('hidden');
   $('profile-avatar').textContent = myUser.avatar || '👤';
-  $('profile-name-display').textContent = myUser.name;
+  $('profile-name-display').innerHTML =
+    escapeHtml(myUser.name) + (myUser.role === 'admin' ? verifiedBadgeSvg : '');
   $('profile-role-badge').textContent = myUser.role === 'admin' ? 'Admin' : 'A’zo';
   $('edit-name-input').value = myUser.name;
 
@@ -767,6 +826,66 @@ function renderPendingAdminList() {
     rejectBtn.onclick = () => set(ref(db, `users/${uid}`), null);
     container.appendChild(row);
   });
+
+  // A'zolarni boshqarish (Bloklash / Blokdan ochish / Chetlatish)
+  const membersContainer = $('admin-members-list');
+  if (!membersContainer) return;
+  membersContainer.innerHTML = '';
+
+  const members = Object.entries(usersMap).filter(
+    ([uid, u]) => uid !== myUid && (u.status === 'approved' || u.status === 'blocked')
+  );
+  if (members.length === 0) {
+    membersContainer.innerHTML = '<p class="muted">Hozircha boshqa a’zolar yo‘q.</p>';
+    return;
+  }
+
+  members.forEach(([uid, u]) => {
+    const isBlocked = u.status === 'blocked';
+    const row = document.createElement('div');
+    row.className = 'pending-user-row';
+    row.innerHTML = `
+      <span>${escapeHtml(u.name)} ${isBlocked ? '🚫' : ''}</span>
+      <div class="inline-row">
+        <button class="small-btn ${isBlocked ? 'success' : ''}">${isBlocked ? 'Ochish' : 'Bloklash'}</button>
+        <button class="small-btn danger">Chetlatish</button>
+      </div>
+    `;
+    const [blockBtn, kickBtn] = row.querySelectorAll('button');
+    blockBtn.onclick = () =>
+      update(ref(db, `users/${uid}`), { status: isBlocked ? 'approved' : 'blocked' });
+    kickBtn.onclick = () => {
+      if (confirm(`${u.name} ni saytdan chetlatasizmi?`)) {
+        set(ref(db, `users/${uid}`), null);
+      }
+    };
+    membersContainer.appendChild(row);
+  });
+}
+
+// ================= KIBER-HIMOYA (AUTO-LOCK & XSS FILTR) =================
+let idleTimer = null;
+function resetIdleTimer() {
+  clearTimeout(idleTimer);
+  if ($('chat-view').classList.contains('active')) {
+    idleTimer = setTimeout(() => showView('calc-view'), 120000); // 2 daqiqa
+  }
+}
+['touchstart', 'click', 'keydown'].forEach((ev) =>
+  document.addEventListener(ev, resetIdleTimer, { passive: true })
+);
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden && $('chat-view').classList.contains('active')) {
+    showView('calc-view');
+  }
+});
+
+function safeMediaUrl(url) {
+  if (typeof url !== 'string') return '';
+  if (url.startsWith('data:image/') || url.startsWith('data:video/') || url.startsWith('data:audio/') || url.startsWith('https://')) {
+    return url;
+  }
+  return '';
 }
 
 function escapeHtml(str) {
@@ -776,4 +895,3 @@ function escapeHtml(str) {
     .replace(/>/g, '&gt;')
     .replace(/"/g, '&quot;');
 }
-

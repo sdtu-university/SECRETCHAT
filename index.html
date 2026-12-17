@@ -131,6 +131,14 @@
     <div id="room-panel" class="panel">
       <div id="messages-list" class="messages-list"></div>
 
+      <div id="reply-bar" class="reply-bar hidden">
+        <div class="reply-bar-text">
+          <strong id="reply-to-name"></strong>
+          <span id="reply-to-preview" class="muted"></span>
+        </div>
+        <button type="button" id="cancel-reply-btn" class="icon-btn">✕</button>
+      </div>
+
       <div id="recording-bar" class="recording-bar hidden">
         <span class="rec-dot"></span>
         <span id="rec-timer">00:00</span>
@@ -206,6 +214,11 @@
           <div class="pending-list-wrap">
             <h4>Tasdiqlashni kutayotganlar</h4>
             <div id="pending-users-list" class="pending-users-list"></div>
+          </div>
+
+          <div class="pending-list-wrap">
+            <h4>A'zolarni boshqarish</h4>
+            <div id="admin-members-list" class="pending-users-list"></div>
           </div>
         </div>
       </div>
