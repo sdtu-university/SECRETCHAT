@@ -440,7 +440,7 @@ function openRoom(roomId, title, partnerId) {
     const data = snap.val() || {};
     const entries = Object.entries(data).sort((a, b) => (a[1].createdAt || 0) - (b[1].createdAt || 0));
     const list = $('messages-list');
-    list.innerHTML = '';
+    const frag = document.createDocumentFragment();
 
     for (const [msgId, m] of entries) {
       const div = document.createElement('div');
@@ -526,8 +526,9 @@ function openRoom(roomId, title, partnerId) {
           delBtn.onclick = () => set(ref(db, `rooms/${roomId}/messages/${msgId}`), null);
         }
       }
-      list.appendChild(div);
+      frag.appendChild(div);
     }
+    list.replaceChildren(frag);
     list.scrollTop = list.scrollHeight;
   });
 
